@@ -31,7 +31,7 @@ Copy `.env.example` to `.env.local` and configure:
 - Optional: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
 - Optional: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`, `TWILIO_WHATSAPP_FROM`
 
-> **Vercel Deployment Note:** `vercel.json` defines a `*/5 * * * *` cron schedule, which requires **Vercel Pro**. On Hobby plans, trigger `/api/cron/process-reminders` from an external scheduler (e.g., cron-job.org, QStash, or GitHub Actions) with `Authorization: Bearer <CRON_SECRET>`.
+> **Vercel Deployment Note:** `vercel.json` defines a daily cron (`0 8 * * *`) compatible with **Vercel Hobby**. For 5-minute reminder accuracy on Hobby, trigger `/api/cron/process-reminders` from an external scheduler (e.g., cron-job.org, QStash, or GitHub Actions) with `Authorization: Bearer <CRON_SECRET>`, or switch the schedule to `*/5 * * * *` on Vercel Pro.
 
 ## Scripts
 
