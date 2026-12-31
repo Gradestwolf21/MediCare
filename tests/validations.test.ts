@@ -108,4 +108,34 @@ describe("Validation Schemas & Consent Guards", () => {
     });
     expect(res.success).toBe(true);
   });
+
+  it("rejects unsafe javascript: or arbitrary image_url strings on medicines", () => {
+    const bad = medicineSchema.safeParse({
+      name: "Vitamin D3",
+      prescribed_dosage: "1 tablet daily",
+      medicine_type: "tablet",
+      start_date: "2026-12-10",
+      stock_quantity: 30,
+      low_stock_threshold: 5,
+      stock_unit: "tablets",
+      image_url: "javascript:alert(1)",
+      ocr_verified: false,
+      status: "active",
+    });
+    expect(bad.success).toBe(false);
+
+    const good = medicineSchema.safeParse({
+      name: "Vitamin D3",
+      prescribed_dosage: "1 tablet daily",
+      medicine_type: "tablet",
+      start_date: "2026-12-10",
+      stock_quantity: 30,
+      low_stock_threshold: 5,
+      stock_unit: "tablets",
+      image_url: "/api/files/11111111-1111-4111-8111-111111111111",
+      ocr_verified: false,
+      status: "active",
+    });
+    expect(good.success).toBe(true);
+  });
 });

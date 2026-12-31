@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   BarChart3,
@@ -35,6 +35,7 @@ interface AppShellProps {
 
 export function AppShell({ profile, unreadCount = 0, children }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { resolvedTheme, setTheme, language, setLanguage, t, toast } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -53,10 +54,28 @@ export function AppShell({ profile, unreadCount = 0, children }: AppShellProps) 
 
   const handleSignOut = async () => {
     try {
+      // Unsubscribe browser push on shared devices before ending the session
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager?.getSubscription();
+          if (sub) {
+            await fetch("/api/notifications/subscribe", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ endpoint: sub.endpoint }),
+            }).catch(() => null);
+            await sub.unsubscribe().catch(() => null);
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
       await fetch("/api/auth/logout", { method: "POST" });
       toast("Signed out safely", "success");
     } finally {
-      window.location.assign("/login");
+      router.push("/login");
+      router.refresh();
     }
   };
 

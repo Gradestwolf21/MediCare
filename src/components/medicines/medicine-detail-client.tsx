@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, Edit3, Trash2 } from "lucide-react";
 import type {
   DependentRow,
@@ -121,11 +122,15 @@ export function MedicineDetailClient({
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             {signedImageUrl ? (
-              <img
-                src={signedImageUrl}
-                alt={medicine.name}
-                className="aspect-video w-full rounded-xl border border-slate-200 object-contain dark:border-slate-700"
-              />
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                <Image
+                  src={signedImageUrl}
+                  alt={medicine.name}
+                  fill
+                  unoptimized
+                  className="object-contain"
+                />
+              </div>
             ) : (
               <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
                 No photo uploaded

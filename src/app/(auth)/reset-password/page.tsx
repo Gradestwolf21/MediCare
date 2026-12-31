@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,6 +16,7 @@ import { Alert } from "@/components/ui/alert";
 type ResetValues = z.infer<typeof resetPasswordSchema>;
 
 function ResetPasswordForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +53,8 @@ function ResetPasswordForm() {
 
       setDone(true);
       setTimeout(() => {
-        window.location.assign("/dashboard");
+        router.push("/dashboard");
+        router.refresh();
       }, 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update password");

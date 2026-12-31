@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateDoseEscalation } from "@/lib/reminders/escalation";
+import { evaluateDoseEscalation, isWithinQuietHours } from "@/lib/reminders/escalation";
 import {
   generateOccurrencesForSchedule,
   zonedDateTimeToUtc,
@@ -165,5 +165,19 @@ describe("Timezone Scheduler & Family Escalation State Machine", () => {
         }
       )
     ).toBe("none");
+  });
+
+  it("evaluates overnight and daytime quiet hours accurately in user timezone", () => {
+    // 23:00 IST = 17:30 UTC
+    expect(isWithinQuietHours(new Date("2026-12-08T17:30:00.000Z"), "Asia/Kolkata", "22:00", "07:00")).toBe(true);
+    // 06:30 IST = 01:00 UTC
+    expect(isWithinQuietHours(new Date("2026-12-08T01:00:00.000Z"), "Asia/Kolkata", "22:00", "07:00")).toBe(true);
+    // 08:00 IST = 02:30 UTC
+    expect(isWithinQuietHours(new Date("2026-12-08T02:30:00.000Z"), "Asia/Kolkata", "22:00", "07:00")).toBe(false);
+    // Daytime window 13:00 -> 15:00 IST (14:00 IST = 08:30 UTC)
+    expect(isWithinQuietHours(new Date("2026-12-08T08:30:00.000Z"), "Asia/Kolkata", "13:00", "15:00")).toBe(true);
+    expect(isWithinQuietHours(new Date("2026-12-08T10:00:00.000Z"), "Asia/Kolkata", "13:00", "15:00")).toBe(false);
+    // Unset quiet hours
+    expect(isWithinQuietHours(new Date("2026-12-08T17:30:00.000Z"), "Asia/Kolkata", null, null)).toBe(false);
   });
 });

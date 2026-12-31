@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import Image from "next/image";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Camera, CheckSquare, Pill, ScanText, Upload } from "lucide-react";
@@ -55,9 +56,9 @@ export function MedicineForm({
 
   const {
     register,
+    control,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<MedicineFormValues>({
     resolver: zodResolver(medicineSchema),
@@ -90,8 +91,8 @@ export function MedicineForm({
         },
   });
 
-  const ocrExtractedText = watch("ocr_extracted_text");
-  const ocrVerified = watch("ocr_verified");
+  const ocrExtractedText = useWatch({ control, name: "ocr_extracted_text" });
+  const ocrVerified = useWatch({ control, name: "ocr_verified" });
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -200,12 +201,14 @@ export function MedicineForm({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-dashed border-blue-200 bg-blue-50/40 dark:border-slate-700 dark:bg-slate-800/40">
+            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-dashed border-blue-200 bg-blue-50/40 dark:border-slate-700 dark:bg-slate-800/40">
               {previewUrl ? (
-                <img
+                <Image
                   src={previewUrl}
                   alt="Medicine preview"
-                  className="h-full w-full object-contain"
+                  fill
+                  unoptimized
+                  className="object-contain"
                 />
               ) : (
                 <div className="p-4 text-center text-xs text-slate-500">

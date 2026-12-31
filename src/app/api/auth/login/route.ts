@@ -36,9 +36,13 @@ export async function POST(request: Request) {
     const email = parsed.data.email.trim().toLowerCase();
 
     const userDoc = await db
-      .collection<{ id: string; email: string; password_hash: string; role: UserRole }>(
-        MONGO_COLLECTIONS.USERS
-      )
+      .collection<{
+        id: string;
+        email: string;
+        password_hash: string;
+        role: UserRole;
+        token_version?: number;
+      }>(MONGO_COLLECTIONS.USERS)
       .findOne({ email }, { projection: { _id: 0 } });
 
     if (!userDoc || !(await verifyPassword(parsed.data.password, userDoc.password_hash))) {
@@ -53,6 +57,7 @@ export async function POST(request: Request) {
       id: userDoc.id,
       email: userDoc.email,
       role: userDoc.role,
+      tokenVersion: typeof userDoc.token_version === "number" ? userDoc.token_version : 0,
     });
 
     return NextResponse.json({

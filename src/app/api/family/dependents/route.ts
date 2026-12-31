@@ -82,5 +82,17 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Dependent not found" }, { status: 404 });
   }
 
+  // Unlink medicines and dose logs that referenced this removed dependent
+  await Promise.all([
+    db.collection(MONGO_COLLECTIONS.MEDICINES).updateMany(
+      { owner_id: user.id, dependent_id: id },
+      { $set: { dependent_id: null, updated_at: new Date().toISOString() } }
+    ),
+    db.collection(MONGO_COLLECTIONS.DOSE_LOGS).updateMany(
+      { owner_id: user.id, dependent_id: id },
+      { $set: { dependent_id: null, updated_at: new Date().toISOString() } }
+    ),
+  ]);
+
   return NextResponse.json({ deleted: true });
 }

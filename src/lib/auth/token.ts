@@ -7,11 +7,12 @@ export interface SessionPayload {
   sub: string;
   email: string;
   role: UserRole;
+  ver?: number;
   exp: number;
 }
 
 function getAuthSecret(): string | null {
-  const secret = process.env.AUTH_SECRET || process.env.CRON_SECRET;
+  const secret = process.env.AUTH_SECRET;
   if (secret && secret.length >= 16) {
     return secret;
   }

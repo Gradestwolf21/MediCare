@@ -31,6 +31,7 @@ export function evaluateDoseEscalation(
     | "confirmed_at"
     | "follow_up_sent_at"
     | "family_escalated_at"
+    | "escalated_member_ids"
   >,
   now: Date,
   config: EscalationConfig
@@ -89,4 +90,46 @@ export function evaluateDoseEscalation(
   }
 
   return "none";
+}
+
+/**
+ * Checks whether `now` falls inside a user's quiet hours window (e.g. "22:00" -> "07:00").
+ * Supports overnight ranges that wrap past midnight.
+ */
+export function isWithinQuietHours(
+  now: Date,
+  timeZone: string,
+  quietStart: string | null | undefined,
+  quietEnd: string | null | undefined
+): boolean {
+  if (!quietStart || !quietEnd) return false;
+  const parseMinutes = (hhmm: string): number | null => {
+    const match = /^(\d{1,2}):(\d{2})/.exec(hhmm.trim());
+    if (!match) return null;
+    const h = Number(match[1]);
+    const m = Number(match[2]);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  };
+
+  const startMin = parseMinutes(quietStart);
+  const endMin = parseMinutes(quietEnd);
+  if (startMin === null || endMin === null || startMin === endMin) return false;
+
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timeZone || "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const parts = formatter.formatToParts(now);
+  const hh = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  const mm = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  const currentMin = hh * 60 + mm;
+
+  if (startMin < endMin) {
+    return currentMin >= startMin && currentMin < endMin;
+  }
+  // Overnight quiet window (e.g., 22:00 -> 07:00)
+  return currentMin >= startMin || currentMin < endMin;
 }

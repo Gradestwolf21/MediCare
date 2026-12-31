@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -157,10 +158,12 @@ export function ProfileManager({
           <CardContent className="flex flex-col items-center gap-4">
             <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-blue-100 bg-blue-50 dark:border-slate-700 dark:bg-slate-800">
               {avatarUrl ? (
-                <img
+                <Image
                   src={avatarUrl}
                   alt={initialProfile.full_name || "Profile photo"}
-                  className="h-full w-full object-cover"
+                  fill
+                  unoptimized
+                  className="object-cover"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-blue-600 dark:text-sky-400">

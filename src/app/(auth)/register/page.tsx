@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import { DPDP_PRIVACY_SUMMARY } from "@/lib/security/safety";
 type RegisterFormValues = z.input<typeof registerSchema>;
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -64,7 +66,8 @@ export default function RegisterPage() {
       }
 
       setRedirecting(true);
-      window.location.assign("/dashboard");
+      router.push("/dashboard");
+      router.refresh();
     } catch (err) {
       setRedirecting(false);
       setServerError(err instanceof Error ? err.message : "Registration failed");

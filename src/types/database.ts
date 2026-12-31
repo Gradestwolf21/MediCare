@@ -127,6 +127,7 @@ export interface DoseLogRow {
   confirmed_at: string | null;
   follow_up_sent_at: string | null;
   family_escalated_at: string | null;
+  escalated_member_ids?: string[];
   notes: string | null;
   created_at: string;
   updated_at: string;

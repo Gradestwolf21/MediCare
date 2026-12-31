@@ -23,7 +23,8 @@ export const ALLOWED_IMAGE_MIME_TYPES = new Set([
 
 export const BUCKET_MAX_BYTES: Record<StorageBucket, number> = {
   avatars: 5 * 1024 * 1024,
-  "medicine-images": 10 * 1024 * 1024,
+  // Keep raw images <= 8 MB so base64 (~10.7 MB) stays comfortably under MongoDB's 16 MB BSON limit
+  "medicine-images": 8 * 1024 * 1024,
 };
 
 export function resolveStoredFileUrl(value: string | null | undefined): string | null {

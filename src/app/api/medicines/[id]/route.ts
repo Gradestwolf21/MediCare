@@ -83,6 +83,15 @@ export async function PATCH(
   }
 
   const db = await getDbReady();
+  const previous = await db
+    .collection<MedicineRow>(MONGO_COLLECTIONS.MEDICINES)
+    .findOne({ id, owner_id: user.id }, { projection: { _id: 0, image_url: 1 } });
+
+  if (!previous) {
+    return NextResponse.json({ error: "Medicine not found" }, { status: 404 });
+  }
+
+  const nextImageUrl = parsed.data.image_url ?? null;
   const updated = await db
     .collection<MedicineRow>(MONGO_COLLECTIONS.MEDICINES)
     .findOneAndUpdate(
@@ -100,7 +109,7 @@ export async function PATCH(
           low_stock_threshold: parsed.data.low_stock_threshold,
           stock_unit: parsed.data.stock_unit,
           dependent_id: parsed.data.dependent_id ?? null,
-          image_url: parsed.data.image_url ?? null,
+          image_url: nextImageUrl,
           ocr_extracted_text: parsed.data.ocr_extracted_text ?? null,
           ocr_verified: parsed.data.ocr_verified,
           status: parsed.data.status,
@@ -112,6 +121,11 @@ export async function PATCH(
 
   if (!updated) {
     return NextResponse.json({ error: "Medicine not found" }, { status: 404 });
+  }
+
+  // Delete replaced stored image so orphaned binaries don't linger in MongoDB
+  if (previous.image_url && previous.image_url !== nextImageUrl) {
+    await deleteStoredFileByRef(previous.image_url, user.id);
   }
 
   return NextResponse.json({ medicine: updated });

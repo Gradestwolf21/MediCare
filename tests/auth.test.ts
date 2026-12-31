@@ -29,6 +29,17 @@ describe("Authentication & Session Helpers", () => {
     expect(await verifySessionToken(tampered)).toBeNull();
   });
 
+  it("preserves token version claim for session invalidation", async () => {
+    const token = await createSessionToken({
+      sub: "11111111-1111-4111-8111-111111111111",
+      email: "user@example.com",
+      role: "individual",
+      ver: 2,
+    });
+    const verified = await verifySessionToken(token);
+    expect(verified?.ver).toBe(2);
+  });
+
   it("rejects expired session tokens", async () => {
     const expired = await createSessionToken(
       {

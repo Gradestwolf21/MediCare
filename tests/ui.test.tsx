@@ -9,9 +9,11 @@ import { AppProvider } from "@/components/providers/app-provider";
 import { SafetyBanner } from "@/components/layout/safety-banner";
 
 let searchParamsMock = new URLSearchParams();
+const routerPushMock = vi.fn();
+const routerRefreshMock = vi.fn();
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: routerPushMock, refresh: routerRefreshMock }),
   useSearchParams: () => searchParamsMock,
 }));
 
@@ -37,6 +39,8 @@ describe("UI Components Smoke & Auth Form Tests", () => {
   beforeEach(() => {
     searchParamsMock = new URLSearchParams();
     assignMock.mockReset();
+    routerPushMock.mockReset();
+    routerRefreshMock.mockReset();
     Object.defineProperty(window, "location", {
       configurable: true,
       value: { ...originalLocation, assign: assignMock },
@@ -106,7 +110,7 @@ describe("UI Components Smoke & Auth Form Tests", () => {
         "/api/auth/register",
         expect.objectContaining({ method: "POST" })
       );
-      expect(assignMock).toHaveBeenCalledWith("/dashboard");
+      expect(routerPushMock).toHaveBeenCalledWith("/dashboard");
     });
   });
 

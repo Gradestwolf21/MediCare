@@ -12,10 +12,12 @@ import { sendWebPushNotification } from "./web-push";
 import { sendEmailNotification } from "./email";
 import { sendTwilioMessage } from "./messaging";
 import { NOTIFICATION_FAILURE_DISCLAIMER } from "../security/safety";
+import { isWithinQuietHours } from "../reminders/escalation";
 
 export interface DispatchInput {
   recipientId: string;
   recipientEmail?: string | null;
+  recipientTimezone?: string | null;
   doseLogId?: string | null;
   medicineId?: string | null;
   type: NotificationType;
@@ -47,6 +49,16 @@ export async function dispatchNotification(
     sms_enabled: false,
     whatsapp_enabled: false,
   };
+
+  // Respect quiet hours for non-critical external channels (in-app is always logged for safety)
+  const quietActive =
+    input.type !== "family_escalation" &&
+    isWithinQuietHours(
+      new Date(),
+      input.recipientTimezone || "Asia/Kolkata",
+      prefs.quiet_hours_start,
+      prefs.quiet_hours_end
+    );
 
   // Helper to record deduplicated log
   const logDelivery = async (params: {
@@ -89,7 +101,12 @@ export async function dispatchNotification(
 
   let pushSucceeded = false;
 
-  if (prefs.push_enabled && input.pushSubscriptions && input.pushSubscriptions.length > 0) {
+  if (
+    !quietActive &&
+    prefs.push_enabled &&
+    input.pushSubscriptions &&
+    input.pushSubscriptions.length > 0
+  ) {
     let anyPushOk = false;
     let lastError = "";
 
@@ -127,7 +144,11 @@ export async function dispatchNotification(
   }
 
   // Email delivery (if enabled, or as fallback for high-priority family escalations)
-  if ((prefs.email_enabled || (!pushSucceeded && input.type === "family_escalation")) && input.recipientEmail) {
+  if (
+    !quietActive &&
+    (prefs.email_enabled || (!pushSucceeded && input.type === "family_escalation")) &&
+    input.recipientEmail
+  ) {
     const emailRes = await sendEmailNotification({
       to: input.recipientEmail,
       subject: input.title,
@@ -151,7 +172,7 @@ export async function dispatchNotification(
   }
 
   // Optional SMS
-  if (prefs.sms_enabled && prefs.sms_phone) {
+  if (!quietActive && prefs.sms_enabled && prefs.sms_phone) {
     const smsRes = await sendTwilioMessage({
       channel: "sms",
       to: prefs.sms_phone,
@@ -167,7 +188,7 @@ export async function dispatchNotification(
   }
 
   // Optional WhatsApp
-  if (prefs.whatsapp_enabled && prefs.whatsapp_phone) {
+  if (!quietActive && prefs.whatsapp_enabled && prefs.whatsapp_phone) {
     const waRes = await sendTwilioMessage({
       channel: "whatsapp",
       to: prefs.whatsapp_phone,

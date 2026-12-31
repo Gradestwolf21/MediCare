@@ -111,6 +111,7 @@ export async function POST(request: Request) {
       password_hash: passwordHash,
       role: parsed.data.role,
       email_verified: true,
+      token_version: 0,
       created_at: nowIso,
       updated_at: nowIso,
     });
@@ -127,6 +128,7 @@ export async function POST(request: Request) {
       id: userId,
       email,
       role: parsed.data.role,
+      tokenVersion: 0,
     });
 
     return NextResponse.json(

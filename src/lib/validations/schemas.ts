@@ -91,7 +91,22 @@ export const medicineSchema = z
       .union([z.string().uuid(), z.literal(""), z.null()])
       .optional()
       .transform((val) => (val === "" ? null : val ?? null)),
-    image_url: z.string().max(500).nullable().optional(),
+    image_url: z
+      .union([
+        z
+          .string()
+          .max(500)
+          .refine(
+            (v) =>
+              v === "" ||
+              v.startsWith("/api/files/") ||
+              /^https?:\/\//i.test(v),
+            "Image URL must be an uploaded file reference or valid http(s) URL"
+          ),
+        z.null(),
+      ])
+      .optional()
+      .transform((val) => (val === "" ? null : val ?? null)),
     ocr_extracted_text: z.string().max(4000).nullable().optional(),
     ocr_verified: z.boolean().default(false),
     status: medicineStatusSchema.default("active"),

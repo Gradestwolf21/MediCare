@@ -13,6 +13,7 @@ export interface SessionUser {
   id: string;
   email: string;
   role: UserRole;
+  tokenVersion?: number;
 }
 
 async function shouldUseSecureCookie(): Promise<boolean> {
@@ -37,6 +38,7 @@ export async function setSessionCookie(user: SessionUser): Promise<void> {
     sub: user.id,
     email: user.email,
     role: user.role,
+    ver: user.tokenVersion ?? 0,
   });
   const [cookieStore, secure] = await Promise.all([cookies(), shouldUseSecureCookie()]);
   cookieStore.set(SESSION_COOKIE_NAME, token, {
@@ -71,14 +73,23 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const db = await getMongoDb();
     const userDoc = await db
       .collection(MONGO_COLLECTIONS.USERS)
-      .findOne({ id: payload.sub }, { projection: { _id: 0, id: 1, email: 1, role: 1 } });
+      .findOne(
+        { id: payload.sub },
+        { projection: { _id: 0, id: 1, email: 1, role: 1, token_version: 1 } }
+      );
 
     if (!userDoc) return null;
+
+    const currentVersion =
+      typeof userDoc.token_version === "number" ? userDoc.token_version : 0;
+    const tokenVersion = typeof payload.ver === "number" ? payload.ver : 0;
+    if (tokenVersion !== currentVersion) return null;
 
     return {
       id: String(userDoc.id),
       email: String(userDoc.email),
       role: (userDoc.role as UserRole) || payload.role,
+      tokenVersion: currentVersion,
     };
   } catch {
     return null;

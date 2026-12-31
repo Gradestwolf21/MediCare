@@ -156,10 +156,42 @@ export async function PATCH(request: Request) {
   const nowIso = new Date().toISOString();
   const updateFields: Record<string, unknown> = { updated_at: nowIso };
 
-  if (parsed.data.status !== undefined) {
-    updateFields.status = parsed.data.status;
-    if (parsed.data.status === "accepted" && isMember) {
+  if (parsed.data.status !== undefined && parsed.data.status !== existing.status) {
+    const nextStatus = parsed.data.status;
+
+    if (nextStatus === "accepted") {
+      if (!isMember || isPatient) {
+        return NextResponse.json(
+          { error: "Only the invited family member can accept this invitation." },
+          { status: 403 }
+        );
+      }
+      if (existing.status !== "pending") {
+        return NextResponse.json(
+          { error: "Only pending invitations can be accepted. Ask the patient to send a new invite." },
+          { status: 409 }
+        );
+      }
+      updateFields.status = "accepted";
       updateFields.member_id = user.id;
+    } else if (nextStatus === "revoked") {
+      if (existing.status !== "pending" && existing.status !== "accepted") {
+        return NextResponse.json(
+          { error: "Connection is already revoked." },
+          { status: 409 }
+        );
+      }
+      updateFields.status = "revoked";
+      updateFields.receive_alerts = false;
+      if (isPatient) {
+        updateFields.consent_given = false;
+        updateFields.consent_given_at = null;
+      }
+    } else if (nextStatus === "pending") {
+      return NextResponse.json(
+        { error: "Connections cannot be transitioned back to pending." },
+        { status: 400 }
+      );
     }
   }
   if (isPatient) {

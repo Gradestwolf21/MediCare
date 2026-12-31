@@ -46,17 +46,19 @@ export async function POST(request: Request) {
 
     if (parsed.data.token) {
       const tokenHash = hashOpaqueToken(parsed.data.token);
+      // Atomically claim the reset token so concurrent requests cannot reuse it
       const tokenDoc = await db
         .collection<{ id: string; user_id: string; expires_at: string; used_at: string | null }>(
           MONGO_COLLECTIONS.PASSWORD_RESET_TOKENS
         )
-        .findOne(
+        .findOneAndUpdate(
           {
             token_hash: tokenHash,
             used_at: null,
             expires_at: { $gt: nowIso },
           },
-          { projection: { _id: 0 } }
+          { $set: { used_at: nowIso } },
+          { returnDocument: "after", projection: { _id: 0 } }
         );
 
       if (!tokenDoc) {
@@ -67,9 +69,13 @@ export async function POST(request: Request) {
       }
 
       targetUserId = tokenDoc.user_id;
+      // Invalidate any other unused reset tokens for this user
       await db
         .collection(MONGO_COLLECTIONS.PASSWORD_RESET_TOKENS)
-        .updateOne({ id: tokenDoc.id }, { $set: { used_at: nowIso } });
+        .updateMany(
+          { user_id: targetUserId, used_at: null },
+          { $set: { used_at: nowIso } }
+        );
     } else {
       const sessionUser = await getSessionUser();
       if (!sessionUser) {
@@ -82,12 +88,18 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await hashPassword(parsed.data.password);
+    // Increment token_version so all previously issued session cookies are invalidated
     const updatedUser = await db
-      .collection<{ id: string; email: string; role: UserRole }>(MONGO_COLLECTIONS.USERS)
+      .collection<{ id: string; email: string; role: UserRole; token_version?: number }>(
+        MONGO_COLLECTIONS.USERS
+      )
       .findOneAndUpdate(
         { id: targetUserId },
-        { $set: { password_hash: passwordHash, updated_at: nowIso } },
-        { returnDocument: "after", projection: { _id: 0, id: 1, email: 1, role: 1 } }
+        {
+          $set: { password_hash: passwordHash, updated_at: nowIso },
+          $inc: { token_version: 1 },
+        },
+        { returnDocument: "after", projection: { _id: 0, id: 1, email: 1, role: 1, token_version: 1 } }
       );
 
     if (!updatedUser) {
@@ -98,6 +110,8 @@ export async function POST(request: Request) {
       id: updatedUser.id,
       email: updatedUser.email,
       role: updatedUser.role,
+      tokenVersion:
+        typeof updatedUser.token_version === "number" ? updatedUser.token_version : 1,
     });
 
     return NextResponse.json({ ok: true });

@@ -1,13 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { getMongoDb, isMongoConfigured } from "./client";
+import { getMongoDb } from "./client";
 import { ensureMongoIndexes, MONGO_COLLECTIONS } from "./schema";
 import { generateOccurrencesForSchedule } from "@/lib/reminders/scheduler";
 import type {
-  DependentRow,
   DoseLogRow,
   FamilyConnectionRow,
   MedicineRow,
-  NotificationPreferencesRow,
   ProfileRow,
   ReminderScheduleRow,
 } from "@/types/database";
@@ -18,134 +16,40 @@ export async function getDbReady() {
   return getMongoDb();
 }
 
-async function withMongo<T>(
-  fn: (db: Awaited<ReturnType<typeof getMongoDb>>) => Promise<T>
-): Promise<T | null> {
-  if (!isMongoConfigured()) return null;
-  try {
-    await ensureMongoIndexes();
-    const db = await getMongoDb();
-    return await fn(db);
-  } catch (err) {
-    console.error("[MongoDB sync error]", err instanceof Error ? err.message : err);
-    return null;
-  }
-}
-
-export async function syncProfileToMongo(profile: ProfileRow) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.PROFILES)
-      .updateOne({ id: profile.id }, { $set: profile }, { upsert: true })
-  );
-}
-
-export async function syncMedicineToMongo(medicine: MedicineRow) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.MEDICINES)
-      .updateOne({ id: medicine.id }, { $set: medicine }, { upsert: true })
-  );
-}
-
 export async function deleteMedicineFromMongo(medicineId: string, ownerId: string) {
-  return withMongo(async (db) => {
-    await db
+  const db = await getDbReady();
+  await Promise.all([
+    db
       .collection(MONGO_COLLECTIONS.MEDICINES)
-      .deleteOne({ id: medicineId, owner_id: ownerId });
-    await db
-      .collection(MONGO_COLLECTIONS.REMINDER_SCHEDULES)
-      .deleteMany({ medicine_id: medicineId, owner_id: ownerId });
-    await db
-      .collection(MONGO_COLLECTIONS.DOSE_LOGS)
-      .deleteMany({ medicine_id: medicineId, owner_id: ownerId });
-  });
-}
-
-export async function syncScheduleToMongo(schedule: ReminderScheduleRow) {
-  return withMongo((db) =>
+      .deleteOne({ id: medicineId, owner_id: ownerId }),
     db
       .collection(MONGO_COLLECTIONS.REMINDER_SCHEDULES)
-      .updateOne({ id: schedule.id }, { $set: schedule }, { upsert: true })
-  );
-}
-
-export async function deleteScheduleFromMongo(scheduleId: string, ownerId: string) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.REMINDER_SCHEDULES)
-      .deleteOne({ id: scheduleId, owner_id: ownerId })
-  );
-}
-
-export async function syncDoseToMongo(dose: DoseLogRow) {
-  return withMongo((db) =>
+      .deleteMany({ medicine_id: medicineId, owner_id: ownerId }),
     db
       .collection(MONGO_COLLECTIONS.DOSE_LOGS)
-      .updateOne({ id: dose.id }, { $set: dose }, { upsert: true })
-  );
-}
-
-export async function syncFamilyConnectionToMongo(conn: FamilyConnectionRow) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.FAMILY_CONNECTIONS)
-      .updateOne({ id: conn.id }, { $set: conn }, { upsert: true })
-  );
-}
-
-export async function deleteFamilyConnectionFromMongo(connId: string, patientId: string) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.FAMILY_CONNECTIONS)
-      .deleteOne({ id: connId, patient_id: patientId })
-  );
-}
-
-export async function syncDependentToMongo(dep: DependentRow) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.DEPENDENTS)
-      .updateOne({ id: dep.id }, { $set: dep }, { upsert: true })
-  );
-}
-
-export async function deleteDependentFromMongo(depId: string, guardianId: string) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.DEPENDENTS)
-      .deleteOne({ id: depId, guardian_id: guardianId })
-  );
-}
-
-export async function syncNotificationPrefsToMongo(prefs: NotificationPreferencesRow) {
-  return withMongo((db) =>
-    db
-      .collection(MONGO_COLLECTIONS.NOTIFICATION_PREFERENCES)
-      .updateOne({ user_id: prefs.user_id }, { $set: prefs }, { upsert: true })
-  );
+      .deleteMany({ medicine_id: medicineId, owner_id: ownerId }),
+  ]);
 }
 
 export async function purgeUserFromMongo(userId: string) {
-  return withMongo(async (db) => {
-    await Promise.all([
-      db.collection(MONGO_COLLECTIONS.USERS).deleteMany({ id: userId }),
-      db.collection(MONGO_COLLECTIONS.PASSWORD_RESET_TOKENS).deleteMany({ user_id: userId }),
-      db.collection(MONGO_COLLECTIONS.STORED_FILES).deleteMany({ owner_id: userId }),
-      db.collection(MONGO_COLLECTIONS.PROFILES).deleteMany({ id: userId }),
-      db.collection(MONGO_COLLECTIONS.DEPENDENTS).deleteMany({ guardian_id: userId }),
-      db.collection(MONGO_COLLECTIONS.MEDICINES).deleteMany({ owner_id: userId }),
-      db.collection(MONGO_COLLECTIONS.REMINDER_SCHEDULES).deleteMany({ owner_id: userId }),
-      db.collection(MONGO_COLLECTIONS.DOSE_LOGS).deleteMany({ owner_id: userId }),
-      db
-        .collection(MONGO_COLLECTIONS.FAMILY_CONNECTIONS)
-        .deleteMany({ $or: [{ patient_id: userId }, { member_id: userId }] }),
-      db.collection(MONGO_COLLECTIONS.NOTIFICATION_PREFERENCES).deleteMany({ user_id: userId }),
-      db.collection(MONGO_COLLECTIONS.PUSH_SUBSCRIPTIONS).deleteMany({ user_id: userId }),
-      db.collection(MONGO_COLLECTIONS.NOTIFICATION_LOGS).deleteMany({ recipient_id: userId }),
-      db.collection(MONGO_COLLECTIONS.CONSENT_RECORDS).deleteMany({ user_id: userId }),
-    ]);
-  });
+  const db = await getDbReady();
+  await Promise.all([
+    db.collection(MONGO_COLLECTIONS.USERS).deleteMany({ id: userId }),
+    db.collection(MONGO_COLLECTIONS.PASSWORD_RESET_TOKENS).deleteMany({ user_id: userId }),
+    db.collection(MONGO_COLLECTIONS.STORED_FILES).deleteMany({ owner_id: userId }),
+    db.collection(MONGO_COLLECTIONS.PROFILES).deleteMany({ id: userId }),
+    db.collection(MONGO_COLLECTIONS.DEPENDENTS).deleteMany({ guardian_id: userId }),
+    db.collection(MONGO_COLLECTIONS.MEDICINES).deleteMany({ owner_id: userId }),
+    db.collection(MONGO_COLLECTIONS.REMINDER_SCHEDULES).deleteMany({ owner_id: userId }),
+    db.collection(MONGO_COLLECTIONS.DOSE_LOGS).deleteMany({ owner_id: userId }),
+    db
+      .collection(MONGO_COLLECTIONS.FAMILY_CONNECTIONS)
+      .deleteMany({ $or: [{ patient_id: userId }, { member_id: userId }] }),
+    db.collection(MONGO_COLLECTIONS.NOTIFICATION_PREFERENCES).deleteMany({ user_id: userId }),
+    db.collection(MONGO_COLLECTIONS.PUSH_SUBSCRIPTIONS).deleteMany({ user_id: userId }),
+    db.collection(MONGO_COLLECTIONS.NOTIFICATION_LOGS).deleteMany({ recipient_id: userId }),
+    db.collection(MONGO_COLLECTIONS.CONSENT_RECORDS).deleteMany({ user_id: userId }),
+  ]);
 }
 
 export async function getMedicinesWithSchedules(
@@ -361,25 +265,9 @@ export async function confirmDoseActionInMongo(params: {
   const nowIso = now.toISOString();
 
   if (params.action === "taken") {
-    const med = await medCol.findOne({ id: existingDose.medicine_id }, { projection: { _id: 0 } });
-    let newStock = med?.stock_quantity ?? 0;
-
-    if (existingDose.status !== "taken" && med) {
-      const sched = await schedCol.findOne(
-        { id: existingDose.schedule_id },
-        { projection: { _id: 0, dosage_units_per_intake: 1 } }
-      );
-      const decrement = sched?.dosage_units_per_intake ?? 1;
-      newStock = Math.max(0, (med.stock_quantity ?? 0) - decrement);
-
-      await medCol.updateOne(
-        { id: med.id },
-        { $set: { stock_quantity: newStock, updated_at: nowIso } }
-      );
-    }
-
-    const updatedDose = await doseCol.findOneAndUpdate(
-      { id: params.doseId, owner_id: params.ownerId },
+    // Atomically transition dose -> "taken" only if not already taken, preventing double stock decrements
+    const transitionedDose = await doseCol.findOneAndUpdate(
+      { id: params.doseId, owner_id: params.ownerId, status: { $ne: "taken" } },
       {
         $set: {
           status: "taken",
@@ -392,14 +280,46 @@ export async function confirmDoseActionInMongo(params: {
       { returnDocument: "after", projection: { _id: 0 } }
     );
 
-    if (!updatedDose) {
-      throw new Error("Failed to confirm dose");
+    if (!transitionedDose) {
+      // Dose was already marked taken by an earlier/concurrent request — return idempotently without decrementing stock
+      const currentMed = await medCol.findOne(
+        { id: existingDose.medicine_id, owner_id: params.ownerId },
+        { projection: { _id: 0, stock_quantity: 1, low_stock_threshold: 1 } }
+      );
+      const currentStock = currentMed?.stock_quantity ?? 0;
+      return {
+        dose: existingDose,
+        remaining_stock: currentStock,
+        low_stock: currentStock <= (currentMed?.low_stock_threshold ?? 5),
+      };
     }
 
+    const sched = await schedCol.findOne(
+      { id: transitionedDose.schedule_id },
+      { projection: { _id: 0, dosage_units_per_intake: 1 } }
+    );
+    const decrement = Math.max(0, sched?.dosage_units_per_intake ?? 1);
+
+    const updatedMed = await medCol.findOneAndUpdate(
+      { id: transitionedDose.medicine_id, owner_id: params.ownerId },
+      [
+        {
+          $set: {
+            stock_quantity: {
+              $max: [0, { $subtract: [{ $ifNull: ["$stock_quantity", 0] }, decrement] }],
+            },
+            updated_at: nowIso,
+          },
+        },
+      ],
+      { returnDocument: "after", projection: { _id: 0, stock_quantity: 1, low_stock_threshold: 1 } }
+    );
+
+    const newStock = updatedMed?.stock_quantity ?? 0;
     return {
-      dose: updatedDose,
+      dose: transitionedDose,
       remaining_stock: newStock,
-      low_stock: newStock <= (med?.low_stock_threshold ?? 5),
+      low_stock: newStock <= (updatedMed?.low_stock_threshold ?? 5),
     };
   }
 

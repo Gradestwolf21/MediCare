@@ -149,5 +149,12 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Schedule not found" }, { status: 404 });
   }
 
+  // Remove orphaned pending/future dose logs belonging to this deleted schedule (preserve taken/skipped history)
+  await db.collection(MONGO_COLLECTIONS.DOSE_LOGS).deleteMany({
+    schedule_id: id,
+    owner_id: user.id,
+    status: { $in: ["pending", "reminded", "snoozed"] },
+  });
+
   return NextResponse.json({ deleted: true });
 }
